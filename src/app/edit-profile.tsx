@@ -1,6 +1,8 @@
+import { useProfile } from "@/context/profile-context";
+import { clearToken } from "@/services/authSession";
+import { isProfileComplete } from "@/services/profileCompletion";
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -17,57 +19,39 @@ import {
 } from "../components/AppUI";
 
 import {
-  getStudentProfile,
   updateStudentProfile,
-  StudentProfile,
 } from "../services/studentService";
 
 import { colors } from "../theme/colors";
 
 export default function EditProfileScreen() {
-  const [profile, setProfile] = useState<StudentProfile | null>(null);
-
-  const [bio, setBio] = useState("");
-  const [program, setProgram] = useState("");
-  const [major, setMajor] = useState("");
-  const [academicYear, setAcademicYear] = useState("");
-
-  const [loading, setLoading] = useState(true);
+  const { profile, complete, acceptSavedProfile } = useProfile();
+  const onboarding = !complete;
+  const [bio, setBio] = useState(profile?.bio || "");
+  const [program, setProgram] = useState(profile?.program || "");
+  const [major, setMajor] = useState(profile?.major || "");
+  const [academicYear, setAcademicYear] = useState(profile?.academicYear || "");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
+  // Wait for the new completion guard to commit before navigating.
   useEffect(() => {
-    async function loadProfile() {
-      try {
-        const data = await getStudentProfile();
-
-        setProfile(data);
-        setBio(data.bio || "");
-        setProgram(data.program || "");
-        setMajor(data.major || "");
-        setAcademicYear(data.academicYear || "");
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load profile."
-        );
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    void loadProfile();
-  }, []);
+    if (saved && complete) router.dismissTo("/student-home");
+  }, [saved, complete]);
 
   async function handleSave() {
     if (saving) return;
+    if (!program.trim() || !major.trim() || !academicYear.trim()) {
+      setError("Please enter your program, major, and academic year to continue.");
+      return;
+    }
 
     try {
       setSaving(true);
       setError("");
 
-      await updateStudentProfile({
+      const updated = await updateStudentProfile({
         bio: bio.trim(),
         program: program.trim(),
         major: major.trim(),
@@ -75,7 +59,9 @@ export default function EditProfileScreen() {
         profileImageUrl: profile?.profileImageUrl || null,
       });
 
-      router.dismissTo("/student-home");
+      if (!isProfileComplete(updated)) throw new Error("Your profile was not saved completely. Please try again.");
+      acceptSavedProfile(updated);
+      setSaved(true);
     } catch (err) {
       setError(
         err instanceof Error
@@ -91,26 +77,21 @@ export default function EditProfileScreen() {
     <ResponsiveScreen variant="form">
       <Pressable
         style={styles.back}
-        onPress={() => router.dismissTo("/student-home")}
+        onPress={() => { if (onboarding) void clearToken(); else router.dismissTo("/student-home"); }}
+        disabled={saving}
       >
         <Text style={styles.backText}>
-          ← Back to Dashboard
+          {onboarding ? "Log out" : "← Back to Dashboard"}
         </Text>
       </Pressable>
 
       <SectionTitle
-        eyebrow="YOUR ACCOUNT"
-        title="Edit profile."
-        subtitle="Tell other students a little more about yourself."
+        eyebrow={onboarding ? "WELCOME TO SLU FINDER" : "YOUR ACCOUNT"}
+        title={onboarding ? "Complete your profile." : "Edit profile."}
+        subtitle={onboarding ? "Add your basic details to join discovery and connect with other students." : "Tell other students a little more about yourself."}
       />
 
-      {loading ? (
-        <ActivityIndicator
-          color={colors.accent}
-          size="large"
-          style={styles.loading}
-        />
-      ) : !profile ? (
+      {!profile ? (
         <AppCard>
           <Text style={styles.error}>
             {error || "Unable to load your profile."}
@@ -143,29 +124,33 @@ export default function EditProfileScreen() {
           <View style={styles.divider} />
 
           <AppInput
-            label="Program"
+            label="Program *"
             value={program}
+            editable={!saving}
             onChangeText={setProgram}
             placeholder="Example: Master's"
           />
 
           <AppInput
-            label="Major"
+            label="Major *"
             value={major}
+            editable={!saving}
             onChangeText={setMajor}
             placeholder="Example: Computer Science"
           />
 
           <AppInput
-            label="Academic Year"
+            label="Academic Year *"
             value={academicYear}
+            editable={!saving}
             onChangeText={setAcademicYear}
             placeholder="Example: Graduate Student"
           />
 
           <AppInput
-            label="About Me"
+            label="About Me (optional)"
             value={bio}
+            editable={!saving}
             onChangeText={setBio}
             placeholder="Write something about yourself..."
             multiline
@@ -182,18 +167,18 @@ export default function EditProfileScreen() {
 
           <View style={styles.actions}>
             <AppButton
-              title="Save Changes →"
+              title={onboarding ? "Save & Continue →" : "Save Changes →"}
               variant="accent"
               onPress={handleSave}
               loading={saving}
             />
 
-            <AppButton
+            {!onboarding && <AppButton
               title="Cancel"
               variant="outline"
               onPress={() => router.dismissTo("/student-home")}
               disabled={saving}
-            />
+            />}
           </View>
         </AppCard>
       )}

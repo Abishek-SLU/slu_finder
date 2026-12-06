@@ -15,6 +15,7 @@ import {
   InterestChip,
   SectionTitle,
 } from "../components/AppUI";
+import NetworkNavigation from "../components/NetworkNavigation";
 import ResponsiveScreen from "../components/ResponsiveScreen";
 
 import {
@@ -75,9 +76,12 @@ export default function StudentHome() {
           <Text style={styles.topSubtitle}>STUDENT DASHBOARD</Text>
         </View>
 
-        <Pressable onPress={logout} style={styles.logout}>
-          <Text style={styles.logoutText}>Log out →</Text>
-        </Pressable>
+        <View style={styles.navActions}>
+          <NetworkNavigation />
+          <Pressable accessibilityRole="button" onPress={logout} style={styles.logout}>
+            <Text style={styles.logoutText}>Log out →</Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.pageHeading}>
@@ -232,7 +236,9 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
 }
 
 const styles = StyleSheet.create({
+  navActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   topBar: {
+    flexWrap: "wrap",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

@@ -1,3 +1,4 @@
+import NetworkNavigation from "@/components/NetworkNavigation";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -16,6 +17,7 @@ import {
   InterestChip,
   SectionTitle,
 } from "../components/AppUI";
+
 import ResponsiveScreen from "../components/ResponsiveScreen";
 
 import {
@@ -23,24 +25,59 @@ import {
   discoverStudents,
 } from "../services/studentService";
 
+import {
+  FriendRequestDetails,
+  cancelFriendRequest,
+  getConnections,
+  getIncomingRequests,
+  getOutgoingRequests,
+  sendFriendRequest,
+} from "../services/friendService";
+
 import { colors } from "../theme/colors";
+
+type FriendStatus = "NONE" | "PENDING" | "INCOMING" | "CONNECTED";
+
+type StudentFriendStatus = {
+  status: FriendStatus;
+  requestId?: string;
+};
 
 export default function ExploreScreen() {
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
 
   const [students, setStudents] = useState<DiscoveredStudent[]>([]);
+  const [incoming, setIncoming] = useState<FriendRequestDetails[]>([]);
+  const [outgoing, setOutgoing] = useState<FriendRequestDetails[]>([]);
+  const [connections, setConnections] = useState<FriendRequestDetails[]>([]);
+
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [statusesReady, setStatusesReady] = useState(false);
 
-  const loadStudents = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
+      setStatusesReady(false);
 
-      const data = await discoverStudents();
-      setStudents(data);
+      const [studentData, incomingData, outgoingData, connectionData] =
+        await Promise.all([
+          discoverStudents(),
+          getIncomingRequests(),
+          getOutgoingRequests(),
+          getConnections(),
+        ]);
+
+      setStudents(studentData);
+      setIncoming(incomingData);
+      setOutgoing(outgoingData);
+      setConnections(connectionData);
+      setStatusesReady(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load students");
     } finally {
@@ -48,10 +85,23 @@ export default function ExploreScreen() {
     }
   }, []);
 
+  const refreshFriends = useCallback(async () => {
+    const [incomingData, outgoingData, connectionData] = await Promise.all([
+      getIncomingRequests(),
+      getOutgoingRequests(),
+      getConnections(),
+    ]);
+
+    setIncoming(incomingData);
+    setOutgoing(outgoingData);
+    setConnections(connectionData);
+    setStatusesReady(true);
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      void loadStudents();
-    }, [loadStudents]),
+      void loadData();
+    }, [loadData]),
   );
 
   const filteredStudents = useMemo(() => {
@@ -72,21 +122,139 @@ export default function ExploreScreen() {
     );
   }, [students, search]);
 
+  const friendStatuses = useMemo(() => {
+    const statuses: Record<string, StudentFriendStatus> = {};
+
+    // Requests sent by logged-in student
+    outgoing.forEach((item) => {
+      statuses[item.receiverId] = {
+        status: "PENDING",
+        requestId: item.requestId,
+      };
+    });
+
+    // Requests received by logged-in student
+    incoming.forEach((item) => {
+      statuses[item.senderId] = {
+        status: "INCOMING",
+        requestId: item.requestId,
+      };
+    });
+
+    // Accepted friends
+    connections.forEach((item) => {
+      const sender = students.find(
+        (student) => student.userId === item.senderId,
+      );
+
+      const receiver = students.find(
+        (student) => student.userId === item.receiverId,
+      );
+
+      if (sender) {
+        statuses[sender.userId] = {
+          status: "CONNECTED",
+          requestId: item.requestId,
+        };
+      }
+
+      if (receiver) {
+        statuses[receiver.userId] = {
+          status: "CONNECTED",
+          requestId: item.requestId,
+        };
+      }
+    });
+
+    return statuses;
+  }, [incoming, outgoing, connections, students]);
+
+  async function handleFriendAction(studentId: string) {
+    if (savingId || !statusesReady) return;
+
+    const friend = friendStatuses[studentId];
+
+    if (friend?.status === "CONNECTED" || friend?.status === "INCOMING") {
+      return;
+    }
+
+    setSavingId(studentId);
+    setActionError("");
+
+    try {
+      if (friend?.status === "PENDING") {
+        if (!friend.requestId) {
+          throw new Error("Friend request ID not found");
+        }
+
+        await cancelFriendRequest(friend.requestId);
+      } else {
+        await sendFriendRequest(studentId);
+      }
+
+      await refreshFriends();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Unable to update friend request",
+      );
+
+      // Refresh current statuses after an API error
+      try {
+        await refreshFriends();
+      } catch {
+        setStatusesReady(false);
+      }
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  function getButtonText(studentId: string): string {
+    if (savingId === studentId) {
+      return "Please wait...";
+    }
+
+    if (!statusesReady) {
+      return "Unavailable";
+    }
+
+    const status = friendStatuses[studentId]?.status || "NONE";
+
+    switch (status) {
+      case "PENDING":
+        return "Cancel Request";
+
+      case "INCOMING":
+        return "Respond in Requests";
+
+      case "CONNECTED":
+        return "Connected";
+
+      default:
+        return "Send Friend Request";
+    }
+  }
+
   return (
     <ResponsiveScreen>
+      {/* Navigation */}
       <View style={styles.navbar}>
         <Text style={styles.logo}>
           SLU <Text style={styles.accent}>Finder.</Text>
         </Text>
 
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <NetworkNavigation />
         <Pressable
           onPress={() => router.replace("/student-home")}
           style={styles.backButton}
         >
           <Text style={styles.backText}>← Dashboard</Text>
         </Pressable>
+        </View>
       </View>
 
+      {/* Header */}
       <View style={styles.header}>
         <SectionTitle
           eyebrow="DISCOVER SLU"
@@ -95,6 +263,7 @@ export default function ExploreScreen() {
         />
       </View>
 
+      {/* Search */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -106,6 +275,23 @@ export default function ExploreScreen() {
         />
       </View>
 
+      {/* Friend request errors */}
+      {actionError ? (
+        <View style={styles.actionErrorBox}>
+          <Text style={styles.error}>{actionError}</Text>
+
+          <Pressable
+            onPress={() => {
+              setActionError("");
+              void loadData();
+            }}
+          >
+            <Text style={styles.retryText}>Refresh</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Loading */}
       {loading ? (
         <ActivityIndicator
           size="large"
@@ -117,7 +303,7 @@ export default function ExploreScreen() {
           <Text style={styles.error}>{error}</Text>
 
           <View style={styles.retry}>
-            <AppButton title="Try Again" onPress={() => void loadStudents()} />
+            <AppButton title="Try Again" onPress={() => void loadData()} />
           </View>
         </AppCard>
       ) : filteredStudents.length === 0 ? (
@@ -148,52 +334,98 @@ export default function ExploreScreen() {
             {filteredStudents.length} students found
           </Text>
 
+          {/* Student Cards */}
           <View style={styles.grid}>
-            {filteredStudents.map((student) => (
-              <View
-                key={student.userId}
-                style={[
-                  styles.cardWrapper,
-                  { width: desktop ? "48%" : "100%" },
-                ]}
-              >
-                <AppCard>
-                  <View style={styles.cardTop}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {student.fullName?.charAt(0).toUpperCase() || "S"}
-                      </Text>
+            {filteredStudents.map((student) => {
+              const friend = friendStatuses[student.userId];
+
+              const status: FriendStatus = friend?.status || "NONE";
+
+              const disabled =
+                !statusesReady ||
+                savingId !== null ||
+                status === "CONNECTED" ||
+                status === "INCOMING";
+
+              return (
+                <View
+                  key={student.userId}
+                  style={[
+                    styles.cardWrapper,
+                    {
+                      width: desktop ? "48%" : "100%",
+                    },
+                  ]}
+                >
+                  <AppCard>
+                    {/* Avatar and matching */}
+                    <View style={styles.cardTop}>
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>
+                          {student.fullName?.charAt(0).toUpperCase() || "S"}
+                        </Text>
+                      </View>
+
+                      <View style={styles.matchBadge}>
+                        <Text style={styles.matchText}>
+                          {student.sharedInterestCount} shared
+                        </Text>
+                      </View>
                     </View>
 
-                    <View style={styles.matchBadge}>
-                      <Text style={styles.matchText}>
-                        {student.sharedInterestCount} shared
-                      </Text>
-                    </View>
-                  </View>
+                    {/* Student details */}
+                    <Text style={styles.studentName}>{student.fullName}</Text>
 
-                  <Text style={styles.studentName}>{student.fullName}</Text>
+                    <Text style={styles.username}>@{student.userName}</Text>
 
-                  <Text style={styles.username}>@{student.userName}</Text>
-
-                  <Text style={styles.major}>
-                    {student.major || student.program || "SLU Student"}
-                  </Text>
-
-                  {student.bio ? (
-                    <Text style={styles.bio} numberOfLines={3}>
-                      {student.bio}
+                    <Text style={styles.major}>
+                      {student.major || student.program || "SLU Student"}
                     </Text>
-                  ) : null}
 
-                  <View style={styles.interests}>
-                    {(student.sharedInterests || []).map((interest) => (
-                      <InterestChip key={interest} label={interest} selected />
-                    ))}
-                  </View>
-                </AppCard>
-              </View>
-            ))}
+                    {student.bio ? (
+                      <Text style={styles.bio} numberOfLines={3}>
+                        {student.bio}
+                      </Text>
+                    ) : null}
+
+                    {/* Shared Interests */}
+                    <View style={styles.interests}>
+                      {(student.sharedInterests || []).map((interest) => (
+                        <InterestChip
+                          key={interest}
+                          label={interest}
+                          selected
+                        />
+                      ))}
+                    </View>
+
+                    {/* Friend Request Button */}
+                    <View style={styles.friendSection}>
+                      <Pressable
+                        disabled={disabled}
+                        onPress={() => void handleFriendAction(student.userId)}
+                        style={[
+                          styles.friendButton,
+                          status === "NONE" && styles.sendButton,
+                          status === "PENDING" && styles.pendingButton,
+                          status === "CONNECTED" && styles.connectedButton,
+                          status === "INCOMING" && styles.incomingButton,
+                          disabled && styles.disabledButton,
+                        ]}
+                      >
+                        {savingId === student.userId ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.friendButtonText}>
+                            {getButtonText(student.userId)}
+                          </Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  </AppCard>
+                </View>
+              );
+            })}
           </View>
         </>
       )}
@@ -257,6 +489,18 @@ const styles = StyleSheet.create({
   retry: {
     maxWidth: 180,
     marginTop: 20,
+  },
+  retryText: {
+    color: colors.accent,
+    fontWeight: "700",
+    marginTop: 8,
+  },
+  actionErrorBox: {
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: 12,
+    padding: 15,
+    marginBottom: 20,
   },
   emptyTitle: {
     color: colors.text,
@@ -344,5 +588,39 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     marginTop: 22,
+  },
+  friendSection: {
+    marginTop: 25,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 20,
+  },
+  friendButton: {
+    minHeight: 45,
+    borderRadius: 10,
+    paddingHorizontal: 15,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.primary,
+  },
+  sendButton: {
+    backgroundColor: "#1558C9",
+  },
+  pendingButton: {
+    backgroundColor: "#343A45",
+  },
+  connectedButton: {
+    backgroundColor: "#246044",
+  },
+  incomingButton: {
+    backgroundColor: "#343A45",
+  },
+  disabledButton: {
+    opacity: 0.7,
+  },
+  friendButtonText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
