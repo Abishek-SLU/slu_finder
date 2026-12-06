@@ -14,13 +14,15 @@ function setup(platform = 'web', stored = null) {
   const secure = {getItemAsync:async k=>storage.get(k)??null, setItemAsync:async(k,v)=>storage.set(k,v), deleteItemAsync:async k=>storage.delete(k)};
   const session = load('authSession', {'expo-secure-store':secure, 'react-native':{Platform:{OS:platform}}});
   const api = load('api', {'./authSession':session});
+  const student = load('studentService', {'./authSession':session, './api':api});
+  const completion = load('profileCompletion', {});
   function load(name, dependencies) {
     const exports = {};
     const source = ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/services',name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     vm.runInNewContext(source,{exports,require:n=>dependencies[n],atob,Date,Set,process:{env:{}},window:{localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}},fetch:async(url,options)=>{request={url,...options};return response;}});
     return exports;
   }
-  return {session,api,storage,setResponse:r=>response=r,request:()=>request};
+  return {session,api,student,completion,storage,setResponse:r=>response=r,request:()=>request};
 }
 for (const platform of ['web','ios','android']) {
   test(`${platform}: restore, persist, notify and clear`, async()=>{
@@ -61,4 +63,31 @@ test('403 keeps session and stale 401 cannot erase a newer login',async()=>{
 test('public OTP request remains unauthenticated',async()=>{
  const {api,request}=setup(); await api.apiRequest('/api/register/generate-otp','POST',{email:'student@example.com'});
  assert.equal(request().headers.Authorization,undefined);
+});
+
+
+test('first-login profile remains incomplete until basic details are saved', async()=>{
+ const {session,student,completion,setResponse,request}=setup();
+ const token=valid(); await session.saveToken(token);
+ const basic={userId:'new-student',userName:'student',fullName:'Test Student',email:'student@example.com',program:null,major:null,academicYear:null,bio:null,profileImageUrl:null};
+ setResponse({status:200,ok:true,text:async()=>JSON.stringify({data:basic})});
+ const initial=await student.getStudentProfile();
+ assert.equal(completion.isProfileComplete(initial),false);
+ assert.equal(request().headers.Authorization,`Bearer ${token}`);
+ const saved={...basic,program:'Graduate',major:'Computer Science',academicYear:'First Year'};
+ setResponse({status:200,ok:true,text:async()=>JSON.stringify({data:saved})});
+ const updated=await student.updateStudentProfile(saved);
+ assert.equal(request().method,'PUT');
+ assert.equal(request().headers.Authorization,`Bearer ${token}`);
+ assert.equal(completion.isProfileComplete(updated),true);
+ assert.equal(completion.isProfileComplete({...saved,major:'  '}),false);
+ assert.equal(completion.isProfileComplete({...saved,academicYear:null}),false);
+ assert.equal(completion.isProfileComplete(null),false);
+});
+
+test('profile check and save errors do not count as completed onboarding', async()=>{
+ const {session,student,setResponse}=setup(); await session.saveToken(valid());
+ setResponse({status:500,ok:false,text:async()=>JSON.stringify({message:'Profile unavailable'})});
+ await assert.rejects(student.getStudentProfile(),/Profile unavailable/);
+ await assert.rejects(student.updateStudentProfile({program:'Graduate',major:'CS',academicYear:'1',bio:'',profileImageUrl:null}),/Profile unavailable/);
 });
