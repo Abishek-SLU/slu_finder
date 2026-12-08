@@ -12,6 +12,9 @@ export type StudentProfile = {
     academicYear: string | null;
     major: string | null;
     profileImageUrl: string | null;
+
+    // Privacy settings
+    profileVisible: boolean;
 };
 
 export type StudentProfileRequest = {
@@ -58,6 +61,7 @@ async function requireToken(): Promise<string> {
     return token;
 }
 
+// Get student profile
 export async function getStudentProfile(): Promise<StudentProfile> {
     const token = await requireToken();
 
@@ -69,6 +73,7 @@ export async function getStudentProfile(): Promise<StudentProfile> {
     );
 }
 
+// Update student profile
 export async function updateStudentProfile(
     profile: StudentProfileRequest
 ): Promise<StudentProfile> {
@@ -82,6 +87,7 @@ export async function updateStudentProfile(
     );
 }
 
+// Get available interests
 export async function getAvailableInterests(): Promise<Interest[]> {
     const token = await requireToken();
 
@@ -93,6 +99,7 @@ export async function getAvailableInterests(): Promise<Interest[]> {
     );
 }
 
+// Get selected interests
 export async function getMyInterests(): Promise<Interest[]> {
     const token = await requireToken();
 
@@ -104,6 +111,7 @@ export async function getMyInterests(): Promise<Interest[]> {
     );
 }
 
+// Save student interests
 export async function saveMyInterests(
     interestIds: string[]
 ): Promise<Interest[]> {
@@ -117,6 +125,7 @@ export async function saveMyInterests(
     );
 }
 
+// Discover students using matching algorithm
 export async function discoverStudents(): Promise<DiscoveredStudent[]> {
     const token = await requireToken();
 
@@ -124,6 +133,20 @@ export async function discoverStudents(): Promise<DiscoveredStudent[]> {
         "/api/student/discover",
         "GET",
         undefined,
+        token
+    );
+}
+
+// Update profile visibility
+export async function updateProfileVisibility(
+    profileVisible: boolean
+): Promise<StudentProfile> {
+    const token = await requireToken();
+
+    return apiRequest<StudentProfile>(
+        "/api/student/profile/visibility",
+        "PUT",
+        { profileVisible },
         token
     );
 }
