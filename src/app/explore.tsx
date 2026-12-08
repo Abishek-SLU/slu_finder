@@ -1,6 +1,7 @@
 import NetworkNavigation from "@/components/NetworkNavigation";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
+
 import {
   ActivityIndicator,
   Pressable,
@@ -198,7 +199,6 @@ export default function ExploreScreen() {
         err instanceof Error ? err.message : "Unable to update friend request",
       );
 
-      // Refresh current statuses after an API error
       try {
         await refreshFriends();
       } catch {
@@ -235,6 +235,18 @@ export default function ExploreScreen() {
     }
   }
 
+  function getMatchColor(percentage: number): string {
+    if (percentage >= 70) {
+      return "#22C55E";
+    }
+
+    if (percentage >= 40) {
+      return "#F59E0B";
+    }
+
+    return colors.textMuted;
+  }
+
   return (
     <ResponsiveScreen>
       {/* Navigation */}
@@ -243,14 +255,21 @@ export default function ExploreScreen() {
           SLU <Text style={styles.accent}>Finder.</Text>
         </Text>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <NetworkNavigation />
-        <Pressable
-          onPress={() => router.replace("/student-home")}
-          style={styles.backButton}
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 8,
+          }}
         >
-          <Text style={styles.backText}>← Dashboard</Text>
-        </Pressable>
+          <NetworkNavigation />
+
+          <Pressable
+            onPress={() => router.replace("/student-home")}
+            style={styles.backButton}
+          >
+            <Text style={styles.backText}>← Dashboard</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -259,8 +278,26 @@ export default function ExploreScreen() {
         <SectionTitle
           eyebrow="DISCOVER SLU"
           title="Find your people."
-          subtitle="Discover other students and see who shares your interests."
+          subtitle="Discover students recommended based on your shared interests."
         />
+      </View>
+
+      {/* Matching Information */}
+      <View style={styles.matchInfoBox}>
+        <View style={styles.matchInfoIcon}>
+          <Text style={styles.matchIconText}>✦</Text>
+        </View>
+
+        <View style={styles.matchInfoContent}>
+          <Text style={styles.matchInfoTitle}>
+            Personalized Recommendations
+          </Text>
+
+          <Text style={styles.matchInfoDescription}>
+            Students are ranked using weighted interest similarity. Less common
+            shared interests receive more importance.
+          </Text>
+        </View>
       </View>
 
       {/* Search */}
@@ -275,7 +312,7 @@ export default function ExploreScreen() {
         />
       </View>
 
-      {/* Friend request errors */}
+      {/* Friend Request Errors */}
       {actionError ? (
         <View style={styles.actionErrorBox}>
           <Text style={styles.error}>{actionError}</Text>
@@ -330,9 +367,13 @@ export default function ExploreScreen() {
         </AppCard>
       ) : (
         <>
-          <Text style={styles.resultCount}>
-            {filteredStudents.length} students found
-          </Text>
+          <View style={styles.resultHeader}>
+            <Text style={styles.resultCount}>
+              {filteredStudents.length} students found
+            </Text>
+
+            <Text style={styles.sortLabel}>Best matches first</Text>
+          </View>
 
           {/* Student Cards */}
           <View style={styles.grid}>
@@ -347,6 +388,17 @@ export default function ExploreScreen() {
                 status === "CONNECTED" ||
                 status === "INCOMING";
 
+              // Validate matching percentage
+              const hasMatchScore =
+                typeof student.matchPercentage === "number" &&
+                Number.isFinite(student.matchPercentage);
+
+              const matchPercentage = hasMatchScore
+                ? Math.min(100, Math.max(0, student.matchPercentage))
+                : 0;
+
+              const matchColor = getMatchColor(matchPercentage);
+
               return (
                 <View
                   key={student.userId}
@@ -358,7 +410,7 @@ export default function ExploreScreen() {
                   ]}
                 >
                   <AppCard>
-                    {/* Avatar and matching */}
+                    {/* Avatar and Match Percentage */}
                     <View style={styles.cardTop}>
                       <View style={styles.avatar}>
                         <Text style={styles.avatarText}>
@@ -366,14 +418,23 @@ export default function ExploreScreen() {
                         </Text>
                       </View>
 
-                      <View style={styles.matchBadge}>
-                        <Text style={styles.matchText}>
-                          {student.sharedInterestCount} shared
+                      <View style={styles.matchBadgeNew}>
+                        <Text
+                          style={[
+                            styles.matchPercentage,
+                            { color: matchColor },
+                          ]}
+                        >
+                          {hasMatchScore
+                            ? `${matchPercentage.toFixed(1)}%`
+                            : "N/A"}
                         </Text>
+
+                        <Text style={styles.matchLabel}>INTEREST MATCH</Text>
                       </View>
                     </View>
 
-                    {/* Student details */}
+                    {/* Student Details */}
                     <Text style={styles.studentName}>{student.fullName}</Text>
 
                     <Text style={styles.username}>@{student.userName}</Text>
@@ -388,20 +449,70 @@ export default function ExploreScreen() {
                       </Text>
                     ) : null}
 
+                    {/* Interest Matching */}
+                    <View style={styles.matchSection}>
+                      <View style={styles.matchHeader}>
+                        <Text style={styles.matchTitle}>
+                          Interest similarity
+                        </Text>
+
+                        <Text
+                          style={[styles.matchValue, { color: matchColor }]}
+                        >
+                          {hasMatchScore
+                            ? `${matchPercentage.toFixed(2)}%`
+                            : "Unavailable"}
+                        </Text>
+                      </View>
+
+                      {hasMatchScore && (
+                        <View style={styles.matchProgressTrack}>
+                          <View
+                            style={[
+                              styles.matchProgressFill,
+                              {
+                                width: `${matchPercentage}%`,
+                                backgroundColor: matchColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                      )}
+
+                      <Text style={styles.matchDescription}>
+                        {student.sharedInterestCount} shared
+                        {" · "}
+                        {student.totalInterestCount ?? "—"} student interests
+                      </Text>
+                    </View>
+
                     {/* Shared Interests */}
-                    <View style={styles.interests}>
-                      {(student.sharedInterests || []).map((interest) => (
-                        <InterestChip
-                          key={interest}
-                          label={interest}
-                          selected
-                        />
-                      ))}
+                    <View style={styles.interestSection}>
+                      <Text style={styles.interestHeading}>
+                        SHARED INTERESTS
+                      </Text>
+
+                      <View style={styles.interests}>
+                        {(student.sharedInterests || []).length > 0 ? (
+                          student.sharedInterests.map((interest) => (
+                            <InterestChip
+                              key={interest}
+                              label={interest}
+                              selected
+                            />
+                          ))
+                        ) : (
+                          <Text style={styles.noSharedInterests}>
+                            No shared interests yet.
+                          </Text>
+                        )}
+                      </View>
                     </View>
 
                     {/* Friend Request Button */}
                     <View style={styles.friendSection}>
                       <Pressable
+                        accessibilityRole="button"
                         disabled={disabled}
                         onPress={() => void handleFriendAction(student.userId)}
                         style={[
@@ -427,6 +538,11 @@ export default function ExploreScreen() {
               );
             })}
           </View>
+
+          {/* Footer */}
+          <Text style={styles.footer}>
+            SLU FINDER / CONNECT THROUGH SHARED INTERESTS
+          </Text>
         </>
       )}
     </ResponsiveScreen>
@@ -438,19 +554,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: 12,
     paddingBottom: 24,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+
   logo: {
     color: colors.text,
     fontSize: 24,
     fontWeight: "900",
   },
+
   accent: {
     color: colors.accent,
   },
+
   backButton: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -458,17 +578,64 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
   },
+
   backText: {
     color: colors.text,
     fontSize: 13,
     fontWeight: "700",
   },
+
   header: {
     marginTop: 45,
   },
+
+  matchInfoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 18,
+    gap: 15,
+    marginBottom: 24,
+  },
+
+  matchInfoIcon: {
+    height: 46,
+    width: 46,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  matchIconText: {
+    fontSize: 23,
+    color: colors.accent,
+  },
+
+  matchInfoContent: {
+    flex: 1,
+  },
+
+  matchInfoTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text,
+  },
+
+  matchInfoDescription: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 5,
+  },
+
   searchContainer: {
     marginBottom: 30,
   },
+
   searchInput: {
     backgroundColor: colors.input,
     color: colors.text,
@@ -479,22 +646,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     fontSize: 15,
   },
+
   loading: {
     marginTop: 60,
   },
+
   error: {
     color: colors.danger,
     fontSize: 14,
   },
+
   retry: {
     maxWidth: 180,
     marginTop: 20,
   },
+
   retryText: {
     color: colors.accent,
     fontWeight: "700",
     marginTop: 8,
   },
+
   actionErrorBox: {
     borderWidth: 1,
     borderColor: colors.danger,
@@ -502,41 +674,63 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 20,
   },
+
   emptyTitle: {
     color: colors.text,
     fontSize: 23,
     fontWeight: "800",
   },
+
   emptyDescription: {
     color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 23,
     marginTop: 12,
   },
+
   emptyAction: {
     maxWidth: 270,
     marginTop: 25,
   },
+
+  resultHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 20,
+  },
+
   resultCount: {
     color: colors.textSecondary,
     fontSize: 14,
-    marginBottom: 20,
   },
+
+  sortLabel: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
     gap: 18,
   },
+
   cardWrapper: {
     minWidth: 0,
   },
+
   cardTop: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 20,
   },
+
   avatar: {
     width: 65,
     height: 65,
@@ -545,56 +739,134 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+
   avatarText: {
     color: colors.text,
     fontSize: 28,
     fontWeight: "900",
   },
-  matchBadge: {
-    backgroundColor: colors.accent,
-    borderRadius: 100,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+
+  matchBadgeNew: {
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
-  matchText: {
-    color: colors.background,
-    fontSize: 12,
-    fontWeight: "800",
+
+  matchPercentage: {
+    fontSize: 29,
+    fontWeight: "900",
   },
+
+  matchLabel: {
+    color: colors.textMuted,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    marginTop: 3,
+  },
+
   studentName: {
     color: colors.text,
     fontSize: 22,
     fontWeight: "800",
   },
+
   username: {
     color: colors.textMuted,
     fontSize: 13,
     marginTop: 5,
   },
+
   major: {
     color: colors.accent,
     fontSize: 14,
     fontWeight: "600",
     marginTop: 14,
   },
+
   bio: {
     color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 22,
     marginTop: 15,
   },
+
+  matchSection: {
+    marginTop: 22,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.input,
+  },
+
+  matchHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+
+  matchTitle: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+
+  matchValue: {
+    fontSize: 14,
+    fontWeight: "800",
+  },
+
+  matchProgressTrack: {
+    height: 7,
+    backgroundColor: colors.border,
+    borderRadius: 10,
+    overflow: "hidden",
+    marginTop: 12,
+  },
+
+  matchProgressFill: {
+    height: "100%",
+    borderRadius: 10,
+  },
+
+  matchDescription: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 10,
+  },
+
+  interestSection: {
+    marginTop: 22,
+  },
+
+  interestHeading: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.3,
+  },
+
   interests: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    marginTop: 22,
+    marginTop: 12,
   },
+
+  noSharedInterests: {
+    color: colors.textMuted,
+    fontSize: 13,
+  },
+
   friendSection: {
     marginTop: 25,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: 20,
   },
+
   friendButton: {
     minHeight: 45,
     borderRadius: 10,
@@ -603,24 +875,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.primary,
   },
+
   sendButton: {
     backgroundColor: "#1558C9",
   },
+
   pendingButton: {
     backgroundColor: "#343A45",
   },
+
   connectedButton: {
     backgroundColor: "#246044",
   },
+
   incomingButton: {
     backgroundColor: "#343A45",
   },
+
   disabledButton: {
     opacity: 0.7,
   },
+
   friendButtonText: {
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "700",
+  },
+
+  footer: {
+    textAlign: "center",
+    color: colors.textMuted,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    marginTop: 55,
+    marginBottom: 20,
   },
 });
