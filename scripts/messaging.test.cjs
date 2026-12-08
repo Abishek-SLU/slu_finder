@@ -15,14 +15,17 @@ test('all messaging endpoints carry JWT and preserve actual DTO fields', async (
   const calls = []; let token = 'jwt';
   const service = readModule('services/messageService.ts', {
     './api': { apiRequest: (...args) => { calls.push(args); return Promise.resolve({ id: 'started-id' }); } },
-    './authSession': { getToken: async () => token },
+    './authSession': { getToken: async () => token, subscribeSession: () => {} },
+    'expo-crypto': { randomUUID: () => 'd437c182-91c5-4d50-b477-1ca48783b442' },
+    './messageOutbox': { createMessageOutbox: () => ({ get() {}, send() {}, clear() {} }) },
   });
   assert.equal((await service.startConversation('friend/id')).id, 'started-id');
-  await service.getConversations(); await service.getMessages('chat/id'); await service.sendMessage('chat/id', '  Hello  ');
+  await service.getConversations(); await service.getMessages('chat/id'); await service.sendMessage('chat/id', '  Hello  ', 'd437c182-91c5-4d50-b477-1ca48783b442');
   assert.deepEqual(calls.map(c => c[0]), ['/api/student/messages/start/friend%2Fid', '/api/student/messages/conversations', '/api/student/messages/chat%2Fid', '/api/student/messages/chat%2Fid/send']);
   assert.deepEqual(calls.map(c => c[1]), ['POST', 'GET', 'GET', 'POST']);
   assert.ok(calls.every(c => c[3] === 'jwt'));
   assert.equal(calls[3][2].messageText, 'Hello');
+  assert.equal(calls[3][2].clientMessageId, 'd437c182-91c5-4d50-b477-1ca48783b442');
   assert.throws(() => service.sendMessage('id', ' '));
   assert.throws(() => service.sendMessage('id', 'x'.repeat(2001)));
   token = null; await assert.rejects(service.getConversations(), /log in/); assert.equal(calls.length, 4);

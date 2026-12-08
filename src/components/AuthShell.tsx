@@ -1,3 +1,4 @@
+import { pageGutter } from "../theme/layout";
 import StaggerEntrance from "./StaggerEntrance";
 import SmoothScrollView from "./SmoothScrollView";
 import { ReactNode } from "react";
@@ -42,6 +43,8 @@ export default function AuthShell({
             styles.layout,
             {
               flexDirection: desktop ? "row" : "column",
+              paddingHorizontal: pageGutter(width),
+              gap: desktop ? 24 : 0,
             },
           ]}
         >
@@ -135,7 +138,6 @@ const styles = StyleSheet.create({
   formSide: {
     flex: 1,
     minWidth: 0,
-    paddingHorizontal: 32,
     paddingVertical: 36,
     justifyContent: "space-between",
     backgroundColor: "transparent",
@@ -149,9 +151,8 @@ const styles = StyleSheet.create({
 
   formContent: {
     width: "100%",
-    maxWidth: 440,
     alignSelf: "center",
-    marginVertical: 55,
+    marginVertical: 40,
   },
 
   eyebrow: {
@@ -191,7 +192,9 @@ const styles = StyleSheet.create({
   visualSide: {
     flex: 1,
     minWidth: 0,
-    padding: 55,
+    padding: 40,
+    borderRadius: 24,
+    marginVertical: 24,
     justifyContent: "space-between",
 
     // Slight transparency allows watermark to show

@@ -1,3 +1,4 @@
+import ResponsiveGrid from "@/components/ResponsiveGrid";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -137,6 +138,7 @@ export default function SelectInterestsScreen() {
         />
       ) : (
         <>
+          <ResponsiveGrid>
           {Object.entries(groupedInterests).map(
             ([category, items]) => (
               <View key={category} style={styles.category}>
@@ -167,6 +169,7 @@ export default function SelectInterestsScreen() {
               </View>
             )
           )}
+          </ResponsiveGrid>
 
           {interests.length === 0 ? (
             <Text style={styles.empty}>
@@ -235,7 +238,7 @@ const styles = StyleSheet.create({
     marginTop: 70,
   },
   category: {
-    marginBottom: 20,
+    marginBottom: 0,
   },
   categoryName: {
     color: colors.text,
@@ -274,7 +277,7 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     minWidth: 220,
-    flexGrow: 1,
+    maxWidth: "100%",
   },
   cancelButton: {
     minWidth: 130,

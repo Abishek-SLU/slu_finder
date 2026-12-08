@@ -1,3 +1,5 @@
+import ResponsiveGrid from "@/components/ResponsiveGrid";
+import StudentSafetyActions from "./StudentSafetyActions";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
@@ -139,7 +141,7 @@ export default function NetworkScreen({
                     </Text>
                   </AppCard>
                 ) : (
-                  incoming.map((request) => (
+                  <ResponsiveGrid>{incoming.map((request) => (
                     <View key={request.requestId} style={styles.cardGap}>
                       <AppCard>
                         <View style={styles.studentRow}>
@@ -163,8 +165,8 @@ export default function NetworkScreen({
                               Wants to connect with you
                             </Text>
                           </View>
+                        <StudentSafetyActions studentId={request.senderId === userId ? request.receiverId : request.senderId} name={otherStudent(request, userId).name || "student"} disabled={!ready || savingId !== null} onBlocked={() => void loadRequests()} />
                         </View>
-
                         <View style={styles.actions}>
                           {renderButton(
                             "Accept",
@@ -177,7 +179,7 @@ export default function NetworkScreen({
                         </View>
                       </AppCard>
                     </View>
-                  ))
+                  ))}</ResponsiveGrid>
                 )}
               </View>
             </>
@@ -205,7 +207,7 @@ export default function NetworkScreen({
                     </Pressable>
                   </AppCard>
                 ) : (
-                  connections.map((request) => (
+                  <ResponsiveGrid>{connections.map((request) => (
                     <View key={request.requestId} style={styles.cardGap}>
                       <AppCard>
                         <View style={styles.studentRow}>
@@ -228,8 +230,8 @@ export default function NetworkScreen({
                             </Text>
                             <Text style={styles.connectedText}>Connected</Text>
                           </View>
+                        <StudentSafetyActions studentId={request.senderId === userId ? request.receiverId : request.senderId} name={otherStudent(request, userId).name || "student"} disabled={!ready || savingId !== null} onBlocked={() => void loadRequests()} />
                         </View>
-
                         <View style={styles.actions}>
                           <Pressable
                             accessibilityRole="button"
@@ -253,7 +255,7 @@ export default function NetworkScreen({
                         </View>
                       </AppCard>
                     </View>
-                  ))
+                  ))}</ResponsiveGrid>
                 )}
               </View>
               {/* Outgoing Requests */}
@@ -269,7 +271,7 @@ export default function NetworkScreen({
                     </Text>
                   </AppCard>
                 ) : (
-                  outgoing.map((request) => (
+                  <ResponsiveGrid>{outgoing.map((request) => (
                     <View key={request.requestId} style={styles.cardGap}>
                       <AppCard>
                         <View style={styles.studentRow}>
@@ -293,8 +295,8 @@ export default function NetworkScreen({
                               Request Pending
                             </Text>
                           </View>
+                        <StudentSafetyActions studentId={request.senderId === userId ? request.receiverId : request.senderId} name={otherStudent(request, userId).name || "student"} disabled={!ready || savingId !== null} onBlocked={() => void loadRequests()} />
                         </View>
-
                         <View style={styles.actions}>
                           {renderButton(
                             "Cancel Request",
@@ -304,7 +306,7 @@ export default function NetworkScreen({
                         </View>
                       </AppCard>
                     </View>
-                  ))
+                  ))}</ResponsiveGrid>
                 )}
               </View>
             </>
@@ -370,7 +372,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   cardGap: {
-    marginBottom: 15,
+    marginBottom: 0,
   },
   studentRow: {
     flexDirection: "row",
@@ -415,11 +417,13 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
     marginTop: 20,
   },
   actionButton: {
     flex: 1,
+    minWidth: 110,
     minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 13,

@@ -1,3 +1,5 @@
+import ResponsiveGrid from "@/components/ResponsiveGrid";
+import StudentSafetyActions from "@/components/StudentSafetyActions";
 import NetworkNavigation from "@/components/NetworkNavigation";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -9,7 +11,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
 
 import {
@@ -45,8 +46,6 @@ type StudentFriendStatus = {
 };
 
 export default function ExploreScreen() {
-  const { width } = useWindowDimensions();
-  const desktop = width >= 900;
 
   const [students, setStudents] = useState<DiscoveredStudent[]>([]);
   const [incoming, setIncoming] = useState<FriendRequestDetails[]>([]);
@@ -376,7 +375,7 @@ export default function ExploreScreen() {
           </View>
 
           {/* Student Cards */}
-          <View style={styles.grid}>
+          <ResponsiveGrid minCardWidth={390}>
             {filteredStudents.map((student) => {
               const friend = friendStatuses[student.userId];
 
@@ -402,12 +401,7 @@ export default function ExploreScreen() {
               return (
                 <View
                   key={student.userId}
-                  style={[
-                    styles.cardWrapper,
-                    {
-                      width: desktop ? "48%" : "100%",
-                    },
-                  ]}
+                  style={styles.cardWrapper}
                 >
                   <AppCard>
                     {/* Avatar and Match Percentage */}
@@ -435,7 +429,10 @@ export default function ExploreScreen() {
                     </View>
 
                     {/* Student Details */}
-                    <Text style={styles.studentName}>{student.fullName}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                      <Text style={[styles.studentName, { flex: 1 }]}>{student.fullName}</Text>
+                    <StudentSafetyActions studentId={student.userId} name={student.fullName || student.userName} disabled={savingId !== null} onBlocked={() => { setStudents(current => current.filter(item => item.userId !== student.userId)); void loadData(); }} />
+                    </View>
 
                     <Text style={styles.username}>@{student.userName}</Text>
 
@@ -537,7 +534,7 @@ export default function ExploreScreen() {
                 </View>
               );
             })}
-          </View>
+          </ResponsiveGrid>
 
           {/* Footer */}
           <Text style={styles.footer}>

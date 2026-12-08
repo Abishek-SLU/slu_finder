@@ -31,7 +31,7 @@ export default function LandingScreen() {
         <StaggerEntrance directions={["bottom"]} style={styles.heroContent}>
           <Text style={styles.eyebrow}>YOUR CAMPUS. YOUR COMMUNITY.</Text>
 
-          <Text style={[styles.heroTitle, { fontSize: desktop ? 68 : 44 }]}>
+          <Text style={[styles.heroTitle, { fontSize: desktop ? 76 : 44, lineHeight: desktop ? 84 : 52 }]}>
             Find your{"\n"}
             <Text style={styles.accent}>people.</Text>
           </Text>
@@ -175,6 +175,7 @@ const styles = StyleSheet.create({
   heroContent: {
     flex: 1,
     width: "100%",
+    minWidth: 0,
   },
   eyebrow: {
     color: colors.accent,
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
   heroVisual: {
     flex: 1,
     width: "100%",
-    maxWidth: 560,
+    minWidth: 0,
     backgroundColor: colors.primary,
     borderRadius: 28,
     padding: 28,
