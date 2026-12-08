@@ -1,3 +1,4 @@
+import ResponsiveGrid from "@/components/ResponsiveGrid";
 import { AppButton, AppCard, SectionTitle } from "@/components/AppUI";
 import MessagingHeader from "@/components/MessagingHeader";
 import ResponsiveScreen from "@/components/ResponsiveScreen";
@@ -80,6 +81,7 @@ export default function ConversationsScreen() {
           />
         </AppCard>
       )}
+      <ResponsiveGrid>
       {data?.map(({ connection, student, conversation }) => (
         <Pressable
           key={connection.requestId}
@@ -112,6 +114,7 @@ export default function ConversationsScreen() {
           <Text style={{ color: colors.accent }}>→</Text>
         </Pressable>
       ))}
+      </ResponsiveGrid>
     </ResponsiveScreen>
   );
 }
@@ -120,12 +123,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 12,
+    padding: 20,
+    minHeight: 112,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    marginBottom: 8,
+    marginBottom: 0,
   },
   avatar: {
     width: 48,

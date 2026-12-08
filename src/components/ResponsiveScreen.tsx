@@ -1,3 +1,4 @@
+import { pageGutter } from "../theme/layout";
 import StaggerEntrance from "./StaggerEntrance";
 import SmoothScrollView from "./SmoothScrollView";
 import { ReactNode } from "react";
@@ -13,19 +14,16 @@ import WatermarkBackground from "./WatermarkBackground";
 type Props = {
   children: ReactNode;
   stagger?: boolean;
-  variant?: "wide" | "form";
 };
 
 export default function ResponsiveScreen({
   children,
-  variant = "wide",
   stagger = true,
 }: Props) {
   const Content = stagger ? StaggerEntrance : View;
   const { width } = useWindowDimensions();
 
   const isDesktop = width >= 900;
-  const maxWidth = variant === "form" ? 680 : 1440;
 
   return (
     <View style={styles.root}>
@@ -40,9 +38,8 @@ export default function ResponsiveScreen({
           style={[
             styles.content,
             {
-              maxWidth,
-              paddingHorizontal: isDesktop ? 48 : 20,
-              paddingVertical: isDesktop ? 48 : 24,
+              paddingHorizontal: pageGutter(width),
+              paddingVertical: isDesktop ? 28 : 24,
             },
           ]}
         >

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { router } from "expo-router";
 
@@ -25,6 +26,8 @@ import {
 import { colors } from "../theme/colors";
 
 export default function EditProfileScreen() {
+  const { width } = useWindowDimensions();
+  const desktop = width >= 900;
   const { profile, complete, acceptSavedProfile } = useProfile();
   const onboarding = !complete;
   const [bio, setBio] = useState(profile?.bio || "");
@@ -74,7 +77,7 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <ResponsiveScreen variant="form">
+    <ResponsiveScreen>
       <Pressable
         style={styles.back}
         onPress={() => { if (onboarding) void clearToken(); else router.dismissTo("/student-home"); }}
@@ -99,6 +102,8 @@ export default function EditProfileScreen() {
         </AppCard>
       ) : (
         <AppCard>
+          <View style={{ flexDirection: desktop ? "row" : "column", gap: desktop ? 40 : 24 }}>
+          <View style={{ flex: desktop ? 1 : undefined, minWidth: 0 }}>
           <Text style={styles.cardTitle}>
             Personal information
           </Text>
@@ -121,7 +126,8 @@ export default function EditProfileScreen() {
             </Text>
           </View>
 
-          <View style={styles.divider} />
+          </View>
+          <View style={{ flex: desktop ? 2 : undefined, minWidth: 0 }}>
 
           <AppInput
             label="Program *"
@@ -165,7 +171,7 @@ export default function EditProfileScreen() {
             <Text style={styles.error}>{error}</Text>
           ) : null}
 
-          <View style={styles.actions}>
+          <View style={[styles.actions, { flexDirection: desktop ? "row" : "column" }]}>
             <AppButton
               title={onboarding ? "Save & Continue →" : "Save Changes →"}
               variant="accent"
@@ -179,6 +185,8 @@ export default function EditProfileScreen() {
               onPress={() => router.dismissTo("/student-home")}
               disabled={saving}
             />}
+          </View>
+          </View>
           </View>
         </AppCard>
       )}

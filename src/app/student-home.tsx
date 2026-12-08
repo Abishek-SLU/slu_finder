@@ -1,3 +1,4 @@
+import DeleteAccount from "@/components/DeleteAccount";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 
@@ -367,6 +368,10 @@ export default function StudentHome() {
 
                 <View style={styles.privacyDivider} />
 
+                <View style={{ gap: 12, marginBottom: 20 }}>
+                  <AppButton title="Manage blocked students" variant="outline" onPress={() => router.push("/blocked-students")} />
+                  <DeleteAccount />
+                </View>
                 <Text style={styles.privacyNote}>
                   Changing profile visibility does not remove your existing
                   friends or conversations.
@@ -503,7 +508,7 @@ const styles = StyleSheet.create({
   },
 
   pageHeading: {
-    marginTop: 44,
+    marginTop: 32,
   },
 
   mainGrid: {

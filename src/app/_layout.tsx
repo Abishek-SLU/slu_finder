@@ -40,6 +40,7 @@ function Navigation() {
           <Stack.Screen name="edit-profile" />
           <Stack.Protected guard={profile.complete} redirectTo="/edit-profile">
             <Stack.Screen name="student-home" />
+            <Stack.Screen name="blocked-students" />
             <Stack.Screen name="explore" />
             <Stack.Screen name="friend-requests" />
             <Stack.Screen name="my-connections" />

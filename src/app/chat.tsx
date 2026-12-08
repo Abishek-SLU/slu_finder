@@ -1,3 +1,5 @@
+import { pageGutter } from "@/theme/layout";
+import StudentSafetyActions from "@/components/StudentSafetyActions";
 import { AppButton } from "@/components/AppUI";
 import ConversationSidebar from "@/components/ConversationSidebar";
 import MessagingHeader from "@/components/MessagingHeader";
@@ -7,13 +9,14 @@ import { useFocusedPoll } from "@/hooks/use-focused-poll";
 import {
   getConversations,
   getMessages,
-  sendMessage,
+  sendIntendedMessage,
+  getPendingMessage,
   startConversation,
   type Message,
   type Conversation,
 } from "@/services/messageService";
 import { colors } from "@/theme/colors";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -59,6 +62,7 @@ function Chat({
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
   const [draft, setDraft] = useState("");
+  const draftRef = useRef("");
   const [inputHeight, setInputHeight] = useState(44);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
@@ -107,17 +111,20 @@ function Chat({
     }) };
   }, [friendId]);
   const { data, loading, error, refresh } = useFocusedPoll(load);
+  const pendingMessage = getPendingMessage(data?.conversation.conversationId ?? conversationId);
+  const composerText = pendingMessage?.messageText ?? draft;
   async function send() {
-    if (busy.current || !data || error || !draft.trim()) return;
+    const intendedText = getPendingMessage(resolvedId.current)?.messageText ?? draftRef.current;
+    if (busy.current || !data || error || !intendedText.trim()) return;
     busy.current = true;
     setSending(true);
     setSendError("");
     const revision = focus.current;
-    const text = draft;
+    const text = intendedText;
     try {
-      await sendMessage(data.conversation.conversationId, text);
+      await sendIntendedMessage(data.conversation.conversationId, text);
       // Clear a successfully submitted draft even if the screen blurred meanwhile.
-      setDraft((current) => (current === text ? "" : current));
+      if (draftRef.current.trim() === text.trim()) { draftRef.current = ""; setDraft(""); }
       if (active.current && revision === focus.current) refresh();
     } catch (e) {
       setSendError(
@@ -149,6 +156,7 @@ function Chat({
         style={[
           styles.content,
           {
+            paddingHorizontal: pageGutter(width),
             paddingTop: Math.max(insets.top, 8),
             paddingBottom: Math.max(insets.bottom, 8),
           },
@@ -170,7 +178,7 @@ function Chat({
             <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{name}</Text>
             <Text style={styles.subtitle}>SLU Finder connection</Text>
           </View>
-          <View style={styles.badge}><Text style={styles.badgeText}>CHAT</Text></View>
+        {data && <StudentSafetyActions studentId={data.conversation.otherStudentId} name={name} disabled={sending} onBlocked={() => { metadata.current = null; router.replace("/conversations"); }} />}
         </View>
         {loading && (
           <ActivityIndicator
@@ -226,7 +234,7 @@ function Chat({
             return (
               <View style={[styles.messageRow, { marginTop: grouped ? 3 : 7 }]}>
                 {newDay && <Text style={styles.date}>{date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</Text>}
-                <View style={[styles.bubble, own ? styles.sent : styles.received]}>
+                <View style={[styles.bubble, desktop && { maxWidth: 760 }, own ? styles.sent : styles.received]}>
                 {!grouped && <Text style={[styles.sender, own && styles.ownSender]}>
                   {own ? "You" : item.senderName || item.senderUserName}
                 </Text>}
@@ -247,10 +255,10 @@ function Chat({
         </View>
         {!!sendError && (
           <Text accessibilityRole="alert" style={styles.error}>
-            {sendError} Your message was not confirmed; check the history before
-            retrying.
+            {sendError} Retry uses the same message ID to prevent duplicates.
           </Text>
         )}
+        {!!pendingMessage && !sending && <Text accessibilityRole="alert" style={styles.error}>Message not confirmed. Press Retry to safely resend the original message.</Text>}
         <View style={styles.composerArea}>
         <View style={styles.composer}>
           <TextInput
@@ -263,26 +271,26 @@ function Chat({
               if (Platform.OS !== "web") setInputHeight(Math.max(44, Math.min(120, event.nativeEvent.contentSize.height)));
             }}
             maxLength={2000}
-            value={draft}
-            onChangeText={setDraft}
-            editable={!sending && !!data && !error}
+            value={composerText}
+            onChangeText={value => { draftRef.current = value; setDraft(value); }}
+            editable={!sending && !pendingMessage && !!data && !error}
             style={[styles.input, Platform.OS === "web"
               ? ({ fieldSizing: "content" } as TextStyle)
-              : { height: draft ? inputHeight : 44 }]}
+              : { height: composerText ? inputHeight : 44 }]}
 
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Send message"
-            accessibilityState={{ disabled: sending || !data || !!error || !draft.trim(), busy: sending }}
-            disabled={sending || !data || !!error || !draft.trim()}
+            accessibilityLabel={pendingMessage ? "Retry message" : "Send message"}
+            accessibilityState={{ disabled: sending || !data || !!error || !composerText.trim(), busy: sending }}
+            disabled={sending || !data || !!error || !composerText.trim()}
             onPress={() => void send()}
-            style={({ pressed }) => [styles.send, (sending || !data || !!error || !draft.trim()) && styles.sendDisabled, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [styles.send, (sending || !data || !!error || !composerText.trim()) && styles.sendDisabled, pressed && { opacity: 0.8 }]}
           >
-            {sending ? <ActivityIndicator color={colors.background} /> : <Text style={styles.sendText}>↑</Text>}
+            {sending ? <ActivityIndicator color={colors.background} /> : <Text style={[styles.sendText, pendingMessage && { fontSize: 12 }]}>{pendingMessage ? "Retry" : "↑"}</Text>}
           </Pressable>
         </View>
-        {draft.length > 0 && <Text style={styles.counter}>{draft.length}/2000</Text>}
+        {composerText.length > 0 && <Text style={styles.counter}>{composerText.length}/2000</Text>}
         </View>
       </View>
       </View>
@@ -292,11 +300,11 @@ function Chat({
 }
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 0, backgroundColor: colors.background },
-  content: { flex: 1, minHeight: 0, width: "100%", paddingHorizontal: 16 },
+  content: { flex: 1, minHeight: 0, width: "100%" },
   workspace: { flex: 1, minHeight: 0, flexDirection: "row" },
   chatPane: { flex: 1, minWidth: 0, minHeight: 0 },
   desktopPane: { paddingLeft: 20 },
-  chatHeader: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderColor: colors.border },
+  chatHeader: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, flexShrink: 0, borderBottomWidth: 1, borderColor: colors.border },
   avatar: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   initial: { color: colors.text, fontSize: 21, fontWeight: "800" },
   heading: { flex: 1, minWidth: 0 },
@@ -306,7 +314,7 @@ const styles = StyleSheet.create({
   badgeText: { color: colors.accent, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
   history: { flex: 1, minHeight: 0 },
   list: { flex: 1, minHeight: 0 },
-  messages: { flexGrow: 1, justifyContent: "flex-end", paddingBottom: 8, paddingHorizontal: 2 },
+  messages: { flexGrow: 1, justifyContent: "flex-end", paddingTop: 14, paddingBottom: 12, paddingHorizontal: 2 },
   messageRow: { flexGrow: 0, flexShrink: 0, width: "100%" },
   date: { color: colors.textSecondary, fontSize: 11, textAlign: "center", marginTop: 2, marginBottom: 8 },
   muted: { color: colors.textSecondary, textAlign: "center", paddingVertical: 24 },
