@@ -28,6 +28,26 @@ export type Interest = {
     category: string;
 };
 
+export type DiscoveredStudent = {
+    userId: string;
+    userName: string;
+    fullName: string;
+    program: string | null;
+    major: string | null;
+    academicYear: string | null;
+    bio: string | null;
+    profileImageUrl: string | null;
+
+    sharedInterestCount: number;
+    sharedInterests: string[];
+
+    // Matching algorithm fields
+    totalInterestCount: number;
+    jaccardScore: number;
+    weightedJaccardScore: number;
+    matchPercentage: number;
+};
+
 async function requireToken(): Promise<string> {
     const token = await getToken();
 
@@ -96,18 +116,6 @@ export async function saveMyInterests(
         token
     );
 }
-export type DiscoveredStudent = {
-    userId: string;
-    userName: string;
-    fullName: string;
-    program: string | null;
-    major: string | null;
-    academicYear: string | null;
-    bio: string | null;
-    profileImageUrl: string | null;
-    sharedInterestCount: number;
-    sharedInterests: string[];
-};
 
 export async function discoverStudents(): Promise<DiscoveredStudent[]> {
     const token = await requireToken();
