@@ -2,7 +2,6 @@ import { clearToken, isTokenValid } from "./authSession";
 
 const API_BASE_URL =
     process.env.EXPO_PUBLIC_API_URL || "http://localhost:8080";
-
 export async function apiRequest<T>(
     endpoint: string,
     method: string = "GET",
