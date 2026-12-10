@@ -21,7 +21,7 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/slu-billiken-rgb.png"
     },
     "plugins": [
       "expo-router",
