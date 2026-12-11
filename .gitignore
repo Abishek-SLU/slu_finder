@@ -41,3 +41,19 @@ example
 # generated native folders
 /ios
 /android
+# Editor configuration
+.vscode/
+.idea/
+
+# Temporary files
+*.zip
+typescript-errors.txt
+*.log
+*.tmp
+
+# Sensitive configuration
+.env
+.env.local
+.env.*.local
+client_secret*.json
+credentials.json
